@@ -13,10 +13,14 @@ import {APP_ROUTES} from '@config/constants';
  * inherit the authentication check via React Router's nested layout system.
  */
 export const AuthGuard = (): React.JSX.Element => {
-    const {isAuthenticated, isLoading} = useAuth();
+    const {isAuthenticated, isLoading, setupRequired} = useAuth();
 
     if (isLoading) {
         return <Loading size="large" />;
+    }
+
+    if (setupRequired) {
+        return <Navigate to={APP_ROUTES.SETUP} replace />;
     }
 
     if (!isAuthenticated) {
