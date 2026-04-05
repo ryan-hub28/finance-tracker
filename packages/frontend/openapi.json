@@ -232,7 +232,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "JWT-auth": []
           }
         ],
         "summary": "List all users (admin only)",
@@ -281,7 +281,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "JWT-auth": []
           }
         ],
         "summary": "Update a user's role (admin only)",
@@ -693,11 +693,11 @@
         },
         "responses": {
           "201": {
-            "description": "Transaction created",
+            "description": "Transaction created or duplicate found",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TransactionResponseDto"
+                  "$ref": "#/components/schemas/CreateTransactionResponseDto"
                 }
               }
             }
@@ -2466,7 +2466,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "JWT-auth": []
           }
         ],
         "summary": "Get dashboard summary (net worth, income, expenses, savings rate)",
@@ -2504,7 +2504,7 @@
         },
         "security": [
           {
-            "bearer": []
+            "JWT-auth": []
           }
         ],
         "summary": "Get spending breakdown by category for a given month",
@@ -2524,12 +2524,106 @@
         },
         "security": [
           {
-            "bearer": []
+            "JWT-auth": []
           }
         ],
         "summary": "Get AI categorization availability and configuration",
         "tags": [
           "ai-categorization"
+        ]
+      }
+    },
+    "/api-tokens": {
+      "post": {
+        "operationId": "ApiTokensController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateApiTokenResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Create a new API token",
+        "tags": [
+          "api-tokens"
+        ]
+      },
+      "get": {
+        "operationId": "ApiTokensController_findAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiTokenResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List all API tokens for the current user",
+        "tags": [
+          "api-tokens"
+        ]
+      }
+    },
+    "/api-tokens/{id}": {
+      "delete": {
+        "operationId": "ApiTokensController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Revoke an API token",
+        "tags": [
+          "api-tokens"
         ]
       }
     }
@@ -3122,6 +3216,12 @@
               "out"
             ],
             "nullable": true
+          },
+          "fitid": {
+            "type": "string",
+            "description": "Optional deduplication key. If a transaction with this fitid already exists for the user, the existing transaction is returned silently instead of creating a duplicate. Useful for AI-driven imports.",
+            "example": "a3f1e2d4b5c6...",
+            "nullable": true
           }
         },
         "required": [
@@ -3236,6 +3336,27 @@
           "isPending",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CreateTransactionResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Whether the transaction was newly created or already existed",
+            "enum": [
+              "created",
+              "duplicate"
+            ],
+            "example": "created"
+          },
+          "transaction": {
+            "$ref": "#/components/schemas/TransactionResponseDto"
+          }
+        },
+        "required": [
+          "status",
+          "transaction"
         ]
       },
       "CategorizeSuggestionRequestDto": {
@@ -4441,6 +4562,136 @@
         "required": [
           "month",
           "items"
+        ]
+      },
+      "CreateApiTokenDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Human-readable token name",
+            "maxLength": 100
+          },
+          "scopes": {
+            "type": "array",
+            "description": "Scopes to grant",
+            "items": {
+              "type": "string",
+              "enum": [
+                "transactions:read",
+                "transactions:write",
+                "accounts:read",
+                "accounts:write",
+                "categories:read",
+                "categories:write",
+                "dashboard:read",
+                "admin"
+              ]
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "Expiry date (YYYY-MM-DD). Must be tomorrow or later. Omit for no expiry."
+          }
+        },
+        "required": [
+          "name",
+          "scopes"
+        ]
+      },
+      "CreateApiTokenResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Token UUID"
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable token name"
+          },
+          "scopes": {
+            "description": "Granted scopes",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "description": "Last time this token was used",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "Token expiry timestamp, null = never expires",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Token creation timestamp"
+          },
+          "token": {
+            "type": "string",
+            "description": "Raw token value — returned ONCE only at creation time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "lastUsedAt",
+          "expiresAt",
+          "createdAt",
+          "token"
+        ]
+      },
+      "ApiTokenResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Token UUID"
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable token name"
+          },
+          "scopes": {
+            "description": "Granted scopes",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "description": "Last time this token was used",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "Token expiry timestamp, null = never expires",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Token creation timestamp"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scopes",
+          "lastUsedAt",
+          "expiresAt",
+          "createdAt"
         ]
       }
     }
